@@ -1,0 +1,12 @@
+{
+ "planId":"C109-example",
+ "days":["2026-12-29","2026-12-30","2026-12-31"],
+ "people":[{"id":"person-a","name":"担当A","dailyBudgets":{"2026-12-29":5000}},{"id":"person-b","name":"担当B","dailyBudgets":{"2026-12-29":3000}}],
+ "assignments":[
+  {"itemId":"sample-1","personId":"person-a","date":"2026-12-29","sequence":1},
+  {"itemId":"sample-2","personId":"person-a","date":"2026-12-29","sequence":2},
+  {"itemId":"sample-3","personId":"person-b","date":"2026-12-29","sequence":1},
+  {"itemId":"sample-4","personId":"person-a","date":"2026-12-30","sequence":1},
+  {"itemId":"sample-5","personId":"person-a","date":"2026-12-30","sequence":2}
+ ]
+}

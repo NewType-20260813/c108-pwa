@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#101827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="C109巡回">
+  <meta name="format-detection" content="telephone=no">
+  <title>C109 巡回記録</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/app-icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="eyebrow">C109 OFFLINE LOG</p>
+      <h1>巡回記録</h1>
+    </div>
+    <div class="header-status">
+      <span id="save-status" class="save-status" aria-live="polite">保存済み</span>
+      <span id="clock" class="clock">--:--</span>
+    </div>
+  </header>
+
+  <div class="session-banner" aria-label="現在の担当日">
+    <span id="session-label"></span><span id="budget-label"></span>
+    <button id="session-settings" type="button">切替</button>
+  </div>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+  <main>
+    <section id="view-main" class="view" aria-labelledby="main-title">
+      <h2 id="main-title" class="sr-only">現在の巡回</h2>
+      <div id="route-context" class="route-context" hidden></div>
+
+      <div id="start-panel" class="start-panel" hidden>
+        <p>記録を始める準備ができています。</p>
+        <button class="action action-start" type="button" data-action="start">巡回を開始</button>
+      </div>
+
+      <section id="current-section" aria-label="現在の項目"></section>
+
+      <button id="add-unplanned" class="action action-unplanned" type="button">
+        <span>＋ 予定外到着</span>
+        <small>匿名項目を作成して今すぐ記録</small>
+      </button>
+
+      <details class="data-card compact">
+        <summary>担当外・予定外の詳細を記録（任意）</summary>
+        <label>サークルID（全体計画のIDが分かる場合）<input id="extra-id" maxlength="120" placeholder="未入力なら自動ID"></label>
+        <label>サークル名<input id="extra-name" maxlength="120"></label>
+        <label>配置<input id="extra-placement" maxlength="120"></label>
+        <label>元の担当ID（分かる場合）<input id="extra-assigned" maxlength="120"></label>
+        <button id="add-detailed-unplanned" type="button" class="secondary-button">到着を記録</button>
+      </details>
+      <button id="undo" class="undo-button" type="button" disabled>
+        <span>↶ 直前の操作を戻す</span>
+        <small id="undo-label">戻せる操作はありません</small>
+      </button>
+
+      <section class="next-section" aria-labelledby="next-title">
+        <div class="section-heading">
+          <h2 id="next-title">次の予定</h2>
+          <span id="progress-label" class="muted"></span>
+        </div>
+        <div id="next-list" class="next-list"></div>
+      </section>
+    </section>
+
+    <section id="view-route" class="view" aria-labelledby="route-title" hidden>
+      <div class="section-heading route-heading">
+        <div>
+          <p class="eyebrow">ALL ROUTE</p>
+          <h2 id="route-title">全ルート</h2>
+        </div>
+        <span id="route-count" class="count-badge"></span>
+      </div>
+      <div class="filter-bar" role="group" aria-label="表示の絞り込み">
+        <button type="button" class="filter-chip active" data-filter="all">すべて</button>
+        <button type="button" class="filter-chip" data-filter="open">未完了</button>
+        <button type="button" class="filter-chip" data-filter="done">回収済み</button>
+        <button type="button" class="filter-chip" data-filter="skipped">スキップ</button>
+      </div>
+      <div id="route-list" class="route-list"></div>
+    </section>
+
+    <section id="view-data" class="view" aria-labelledby="data-title" hidden>
+      <div class="section-heading route-heading">
+        <div>
+          <p class="eyebrow">DATA &amp; BACKUP</p>
+          <h2 id="data-title">データ</h2>
+        </div>
+      </div>
+
+      <section class="data-card">
+        <h3>日付・担当・計画</h3>
+        <label>保存済みセッション<select id="session-existing"></select></label>
+        <div class="session-fields">
+          <label>計画ID<input id="session-plan" maxlength="120"></label>
+          <label>担当ID<input id="session-person" maxlength="120"></label>
+          <label>開催日<select id="session-day"><option>2026-12-29</option><option>2026-12-30</option><option>2026-12-31</option></select></label>
+        </div>
+        <button type="button" id="switch-session" class="secondary-button">選択 / 新規セッション</button>
+        <label>担当予算（円・任意）<input id="session-budget" type="number" min="0" max="100000000" inputmode="numeric"></label>
+        <button type="button" id="save-budget" class="secondary-button">予算を保存</button>
+        <p>切替後も他日の記録は端末内に残ります。相手とは同期しません。</p>
+        <label class="file-button">担当別計画JSONを選択<input id="person-plan-input" type="file" accept=".json,application/json"></label>
+      </section>
+      <section class="data-card">
+        <h3>予定ルートを読み込む</h3>
+        <p>CSVは現在の日付・担当に読み込みます。記録があるセッションへの計画再取込は拒否します。</p>
+        <label class="file-button">
+          CSVを選択
+          <input id="csv-input" type="file" accept=".csv,text/csv">
+        </label>
+      </section>
+
+      <section class="data-card">
+        <h3>分岐ルートを読み込む</h3>
+        <p>既存形式の分岐ルートJSONを、現在の空のセッションへ読み込めます。</p>
+        <label class="file-button">
+          分岐ルートJSONを選択
+          <input id="route-package-input" type="file" accept=".json,application/json">
+        </label>
+      </section>
+
+      <section id="branch-review-card" class="data-card" hidden>
+        <h3>現在のルート判断</h3>
+        <p id="branch-review-summary"></p>
+        <button id="review-branch" type="button" class="secondary-button">ルート判断を見直す</button>
+      </section>
+
+      <section class="data-card">
+        <h3>記録を書き出す</h3>
+        <p>CSVは表計算・分析用、JSONはアプリへの復元用です。</p>
+        <div class="button-grid">
+          <button id="export-csv" type="button" class="secondary-button">CSV出力</button>
+          <button id="export-json" type="button" class="secondary-button">当日JSON</button>
+          <button id="export-all" type="button" class="secondary-button">全日JSON</button>
+          <button id="export-recovery" type="button" class="secondary-button">置換前の記録</button>
+        </div>
+      </section>
+
+      <section class="data-card">
+        <h3>JSONから復元</h3>
+        <p>当日JSONは同じ計画・担当・日付のみ復元できます。全日JSONは端末の全記録を置換します（退避してから確認）。</p>
+        <label class="file-button secondary">
+          JSONを選択
+          <input id="json-input" type="file" accept=".json,application/json">
+        </label>
+      </section>
+
+      <section class="data-card compact">
+        <h3>端末内の状態</h3>
+        <dl class="data-summary">
+          <div><dt>巡回開始</dt><dd id="summary-start">未開始</dd></div>
+          <div><dt>回収済み</dt><dd id="summary-done">0件</dd></div>
+          <div><dt>スキップ</dt><dd id="summary-skip">0件</dd></div>
+          <div><dt>未記録</dt><dd id="summary-open">0件</dd></div>
+        </dl>
+      </section>
+
+      <section class="data-card compact install-help">
+        <h3>iPhoneでオフライン利用</h3>
+        <ol>
+          <li>オンラインでこの画面を一度開く</li>
+          <li>Safariの共有 →「ホーム画面に追加」</li>
+          <li>追加したアイコンから一度起動する</li>
+          <li>本番前に機内モードで起動確認する</li>
+        </ol>
+      </section>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="画面切替">
+    <button type="button" class="nav-button active" data-view="main" aria-current="page">
+      <span aria-hidden="true">●</span> 現在
+    </button>
+    <button type="button" class="nav-button" data-view="route">
+      <span aria-hidden="true">≡</span> 全ルート
+    </button>
+    <button type="button" class="nav-button" data-view="data">
+      <span aria-hidden="true">↓</span> データ
+    </button>
+  </nav>
+
+  <noscript>このアプリの利用にはJavaScriptが必要です。</noscript>
+  <script src="core.js" defer></script>
+  <script src="sessions.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
